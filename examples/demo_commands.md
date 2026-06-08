@@ -10,6 +10,16 @@ python main.py --goal readme
 
 Shows goal-driven planning, task DAG scheduling, file tools, report writing, persistent state, and event history.
 
+## Poisson PINN Experiment Demo
+
+```bash
+python main.py --goal poisson_pinn
+```
+
+Runs a lightweight deterministic Poisson PINN-style experiment, writes JSONL
+loss logs under `experiment_runs/`, parses convergence metrics, and generates a
+markdown report under `reports/`.
+
 ## CUDA OOM Demo
 
 ```bash

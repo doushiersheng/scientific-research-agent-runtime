@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+
+from pinn_research_agent.experiments import run_poisson_pinn_experiment
 
 
 ToolFunc = Callable[..., Any]
@@ -159,6 +162,109 @@ def parse_log(registry: ToolRegistry, path: str) -> str:
     return f"Mock parse completed for {safe_log.name}: loss appears stable."
 
 
+def run_poisson_pinn(
+    registry: ToolRegistry,
+    output_dir: str = "experiment_runs/poisson_pinn",
+    epochs: int = 80,
+    learning_rate: float = 0.02,
+    collocation_points: int = 32,
+) -> dict[str, Any]:
+    """Run a lightweight deterministic Poisson PINN-style experiment."""
+    safe_output_dir = registry.safe_path(output_dir)
+    result = run_poisson_pinn_experiment(
+        output_dir=safe_output_dir,
+        epochs=epochs,
+        learning_rate=learning_rate,
+        collocation_points=collocation_points,
+    )
+    return {
+        "log_path": _relative_to_workspace(registry, Path(result["log_path"])),
+        "metrics_path": _relative_to_workspace(registry, Path(result["metrics_path"])),
+        "metrics": result["metrics"],
+    }
+
+
+def parse_loss_log(registry: ToolRegistry, path: str) -> dict[str, Any]:
+    """Parse a JSONL loss log and return convergence diagnostics."""
+    safe_log = registry.safe_path(path)
+    if not safe_log.exists():
+        raise FileNotFoundError(f"Loss log not found: {path}")
+
+    rows = [
+        json.loads(line)
+        for line in safe_log.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    if not rows:
+        raise ValueError(f"Loss log is empty: {path}")
+
+    losses = [float(row["loss"]) for row in rows]
+    initial_loss = losses[0]
+    final_loss = losses[-1]
+    best_loss = min(losses)
+    best_epoch = losses.index(best_loss)
+    status = "decreasing" if final_loss < initial_loss else "not_decreasing"
+    if any(loss != loss for loss in losses):
+        status = "nan_detected"
+
+    metrics = {
+        "epochs": int(rows[-1]["epoch"]),
+        "initial_loss": initial_loss,
+        "final_loss": final_loss,
+        "best_epoch": best_epoch,
+        "best_loss": best_loss,
+        "loss_reduction": initial_loss - final_loss,
+        "status": status,
+    }
+    metrics_path = safe_log.with_name("parsed_loss_metrics.json")
+    metrics_path.write_text(
+        json.dumps(metrics, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return {
+        "metrics_path": _relative_to_workspace(registry, metrics_path),
+        "metrics": metrics,
+    }
+
+
+def write_experiment_report(
+    registry: ToolRegistry,
+    metrics_path: str = "experiment_runs/poisson_pinn/poisson_pinn_metrics.json",
+    parsed_metrics_path: str = "experiment_runs/poisson_pinn/parsed_loss_metrics.json",
+    report_path: str = "reports/poisson_pinn_report.md",
+) -> str:
+    """Write a markdown report from experiment and parsed loss metrics."""
+    safe_metrics = registry.safe_path(metrics_path)
+    safe_parsed = registry.safe_path(parsed_metrics_path)
+    safe_report = registry.safe_path(report_path)
+    metrics = json.loads(safe_metrics.read_text(encoding="utf-8"))
+    parsed = json.loads(safe_parsed.read_text(encoding="utf-8"))
+    safe_report.parent.mkdir(parents=True, exist_ok=True)
+    safe_report.write_text(
+        (
+            "# Poisson PINN Experiment Report\n\n"
+            "## Experiment\n\n"
+            "- Problem: 1D Poisson equation with zero boundary conditions\n"
+            "- Exact solution: `sin(pi*x)`\n"
+            "- Model: sine-basis PINN-style approximation\n\n"
+            "## Metrics\n\n"
+            f"- Initial residual loss: {metrics['initial_loss']:.6f}\n"
+            f"- Final residual loss: {metrics['final_loss']:.6f}\n"
+            f"- Best epoch: {metrics['best_epoch']}\n"
+            f"- Best loss: {metrics['best_loss']:.6f}\n"
+            f"- Relative L2 error: {metrics['relative_l2_error']:.6f}\n"
+            f"- Experiment status: {metrics['status']}\n"
+            f"- Parsed loss status: {parsed['status']}\n\n"
+            "## Agent Runtime Trace\n\n"
+            "The runtime planned the experiment, executed the local experiment tool, "
+            "parsed the generated JSONL loss log, and wrote this report as a final "
+            "artifact.\n"
+        ),
+        encoding="utf-8",
+    )
+    return str(safe_report)
+
+
 def reduce_batch_size(registry: ToolRegistry, current_batch_size: int = 32) -> str:
     """Mock tool that suggests a smaller batch size."""
     new_batch_size = max(1, current_batch_size // 2)
@@ -200,3 +306,10 @@ def overwrite_report(registry: ToolRegistry, path: str) -> str:
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text("Overwritten by approved dangerous tool.\n", encoding="utf-8")
     return f"Overwrote report: {report_path}"
+
+
+def _relative_to_workspace(registry: ToolRegistry, path: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(registry.workspace_root))
+    except ValueError:
+        return str(path)

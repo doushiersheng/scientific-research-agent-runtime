@@ -10,9 +10,12 @@ from pinn_research_agent.tools import (
     ToolRegistry,
     delete_report,
     list_files,
+    parse_loss_log,
     reduce_batch_size,
     retry_training,
+    run_poisson_pinn,
     simulate_cuda_oom,
+    write_experiment_report,
     write_report,
 )
 
@@ -21,6 +24,9 @@ def build_registry(workspace: Path) -> ToolRegistry:
     registry = ToolRegistry(workspace)
     registry.register("list_files", list_files)
     registry.register("write_report", write_report)
+    registry.register("run_poisson_pinn", run_poisson_pinn)
+    registry.register("parse_loss_log", parse_loss_log)
+    registry.register("write_experiment_report", write_experiment_report)
     registry.register("delete_report", delete_report, requires_approval=True)
     registry.register("simulate_cuda_oom", simulate_cuda_oom)
     registry.register("reduce_batch_size", reduce_batch_size)
@@ -101,3 +107,49 @@ def test_cuda_oom_failure_creates_recovery_tasks(tmp_path: Path) -> None:
     assert "oom-retry-training" in task_ids
     assert state.ensure_session().triggered_skills == ["cuda_oom"]
 
+
+def test_poisson_pinn_workflow_generates_metrics_and_report(tmp_path: Path) -> None:
+    tasks = [
+        Task(
+            id="run",
+            title="Run Poisson PINN",
+            description="Run experiment.",
+            tool_name="run_poisson_pinn",
+            tool_args={
+                "output_dir": "experiment_runs/poisson_pinn",
+                "epochs": 20,
+                "learning_rate": 0.01,
+                "collocation_points": 16,
+            },
+        ),
+        Task(
+            id="parse",
+            title="Parse loss",
+            description="Parse loss log.",
+            blocked_by=["run"],
+            tool_name="parse_loss_log",
+            tool_args={"path": "experiment_runs/poisson_pinn/poisson_pinn_loss.jsonl"},
+        ),
+        Task(
+            id="report",
+            title="Write report",
+            description="Write report.",
+            blocked_by=["parse"],
+            tool_name="write_experiment_report",
+            tool_args={
+                "metrics_path": "experiment_runs/poisson_pinn/poisson_pinn_metrics.json",
+                "parsed_metrics_path": "experiment_runs/poisson_pinn/parsed_loss_metrics.json",
+                "report_path": "reports/poisson_pinn_report.md",
+            },
+        ),
+    ]
+    runtime, state = build_runtime(tmp_path, tasks)
+
+    runtime.run_until_idle()
+
+    assert all(task.status == TaskStatus.DONE for task in state.tasks)
+    assert (tmp_path / "experiment_runs" / "poisson_pinn" / "poisson_pinn_loss.jsonl").exists()
+    assert (tmp_path / "experiment_runs" / "poisson_pinn" / "poisson_pinn_metrics.json").exists()
+    report = tmp_path / "reports" / "poisson_pinn_report.md"
+    assert report.exists()
+    assert "Poisson PINN Experiment Report" in report.read_text(encoding="utf-8")

@@ -1,7 +1,7 @@
 # Scientific Research Agent Runtime
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-3%20passed-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-4%20passed-brightgreen)](#tests)
 [![Runtime](https://img.shields.io/badge/runtime-local%20%2B%20deterministic-brightgreen)](#demo)
 
 A local, framework-free agent runtime for scientific experiment automation.
@@ -11,10 +11,10 @@ planning, task DAG scheduling, tool boundaries, persistent state, failure
 recovery, human approval, session memory, analyzer findings, and role-based
 multi-agent event collaboration.
 
-The current version uses lightweight demo tools to simulate PINN-style
-experiment failures such as CUDA OOM and tensor shape mismatch. The runtime
-itself is real and deterministic; the experiment tools are intentionally small
-so the orchestration layer can be inspected without requiring a GPU.
+The current version includes a lightweight Poisson PINN-style experiment that
+runs without third-party dependencies. It also uses demo failure tools for CUDA
+OOM and tensor shape mismatch so the recovery layer can be inspected without a
+GPU.
 
 ## Why This Project
 
@@ -64,6 +64,8 @@ flowchart TD
 - Role-based event bus with `PlannerAgent`, `RecoveryAgent`, and `AnalyzerAgent`
 - Runtime-generated goals, such as GPU memory optimization after repeated OOMs
 - Optional local web dashboard for portfolio demos
+- Lightweight Poisson PINN-style experiment runner, loss parser, and report
+  generator
 
 ## Demo
 
@@ -71,6 +73,7 @@ Run from the project root:
 
 ```bash
 python main.py --goal readme
+python main.py --goal poisson_pinn
 python main.py --goal cuda_oom
 python main.py --goal shape_mismatch
 python main.py --goal delete_report
@@ -79,6 +82,8 @@ python main.py --goal delete_report
 What each demo shows:
 
 - `readme`: planning, DAG scheduling, file tools, report generation
+- `poisson_pinn`: real lightweight experiment run, JSONL loss parsing, report
+  generation
 - `cuda_oom`: simulated failure, JSON skill recovery, generated GPU goal
 - `shape_mismatch`: simulated tensor failure and diagnostic task generation
 - `delete_report`: human approval gate for a dangerous tool
@@ -130,9 +135,10 @@ pinn-research-agent/
 ## Design Notes
 
 The runtime is intentionally deterministic and standard-library only. This
-makes the project easy to run in interviews and easy to test. The current demo
-tools simulate research failures; future versions can replace them with real
-PINN or numerical experiment runners without changing the runtime contract.
+makes the project easy to run in interviews and easy to test. The Poisson demo
+uses a sine-basis PINN-style approximation for a 1D Poisson equation and writes
+real loss/metrics artifacts under `experiment_runs/`. The CUDA OOM and shape
+mismatch tools are still lightweight failure demos for testing recovery logic.
 
 The important boundary is the `ToolRegistry`: tools are registered explicitly,
 paths are constrained to the workspace, calls are audited, and dangerous tools
@@ -149,18 +155,18 @@ Implemented:
 - persistent state and session memory
 - web dashboard
 - pytest coverage for scheduler, approval, and recovery behavior
+- Poisson PINN-style experiment runner with JSONL loss logs and markdown report
 
 Not yet implemented:
 
-- real PINN training runner
-- real loss curve parser
+- PyTorch-based PINN training runner
 - experiment benchmark suite
 - SQLite persistence
 
 ## Roadmap
 
-- Add a minimal real PINN or numerical experiment runner
 - Parse real training logs for NaN, plateau, divergence, and loss decrease
+- Add PyTorch-based PINN experiments when GPU/runtime setup is available
 - Expand tests for web APIs and generated-goal behavior
 - Replace JSON persistence with SQLite for long-running sessions
 - Add a small benchmark for research automation tasks

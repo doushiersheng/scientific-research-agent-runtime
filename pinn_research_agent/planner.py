@@ -82,6 +82,42 @@ class Planner:
                 )
             ]
 
+        if "poisson" in goal or "pinn" in goal:
+            return self._with_dependencies(
+                [
+                    Task(
+                        id="task-1",
+                        title="Run Poisson PINN experiment",
+                        description="Run a deterministic Poisson PINN-style optimization.",
+                        tool_name="run_poisson_pinn",
+                        tool_args={
+                            "output_dir": "experiment_runs/poisson_pinn",
+                            "epochs": 80,
+                            "learning_rate": 0.01,
+                            "collocation_points": 32,
+                        },
+                    ),
+                    Task(
+                        id="task-2",
+                        title="Parse Poisson PINN loss log",
+                        description="Parse generated JSONL loss logs and summarize convergence.",
+                        tool_name="parse_loss_log",
+                        tool_args={"path": "experiment_runs/poisson_pinn/poisson_pinn_loss.jsonl"},
+                    ),
+                    Task(
+                        id="task-3",
+                        title="Write Poisson PINN report",
+                        description="Write a markdown report from experiment metrics.",
+                        tool_name="write_experiment_report",
+                        tool_args={
+                            "metrics_path": "experiment_runs/poisson_pinn/poisson_pinn_metrics.json",
+                            "parsed_metrics_path": "experiment_runs/poisson_pinn/parsed_loss_metrics.json",
+                            "report_path": "reports/poisson_pinn_report.md",
+                        },
+                    ),
+                ]
+            )
+
         if "loss" in goal:
             return self._with_dependencies(
                 [

@@ -6,7 +6,7 @@
 
 Scientific Research Agent Runtime 是一个本地、无框架依赖的科研实验自动化 Agent Runtime。它支持目标规划、任务 DAG 调度、工具调用边界、状态持久化、失败恢复、人工审批、Session Memory、Analyzer Findings 和基于事件总线的多 Agent 协作。
 
-当前版本用轻量 demo 工具模拟 PINN/深度学习实验中的 CUDA OOM、tensor shape mismatch 等失败场景。Runtime 机制是真实运行的，实验工具层是为了快速演示而做的小型替身实现。
+当前版本已经加入一个轻量 Poisson PINN-style 数值实验：Runtime 会运行真实优化过程、生成 JSONL loss log、解析指标并写出 markdown 实验报告。CUDA OOM、tensor shape mismatch 仍然是用于演示失败恢复机制的轻量 demo tool。
 
 ## 为什么做这个项目
 
@@ -37,12 +37,15 @@ Scientific Research Agent Runtime 是一个本地、无框架依赖的科研实�
 - `GoalManager` 支持 runtime-generated goals
 - `State` 把任务、历史、审批、记忆和目标写入 JSON
 - Web dashboard 展示 DAG、事件、审批、记忆和报告
+- `run_poisson_pinn` 执行一个无需第三方依赖的 Poisson PINN-style 实验
+- `parse_loss_log` 解析真实 JSONL loss log 并输出收敛指标
+- `write_experiment_report` 根据实验指标生成 markdown 报告
 
 演示性质的部分：
 
 - `simulate_cuda_oom` 主动抛出 CUDA OOM 错误
 - `simulate_shape_mismatch` 主动抛出 shape mismatch 错误
-- `parse_log` 当前是轻量 demo parser
+- `parse_log` 是旧的轻量 demo parser，真实 Poisson 实验使用 `parse_loss_log`
 - `retry_training` 当前没有真正启动训练脚本
 - `reduce_batch_size` 当前只返回策略建议，没有修改真实训练配置
 
@@ -50,11 +53,11 @@ Scientific Research Agent Runtime 是一个本地、无框架依赖的科研实�
 
 不要回避 mock，应该主动讲清楚边界：
 
-> 当前版本重点验证 Agent Runtime 的执行机制，所以实验工具层使用轻量 demo tool 来模拟真实科研实验中的失败和恢复。Mock 的是训练行为，不是 runtime 机制本身。任务调度、工具调用、状态更新、失败恢复、人工审批和 dashboard 展示都是真实执行产生的。
+> 当前版本里 Poisson PINN-style 实验是真实运行的，会产生 loss log、metrics 和 report。CUDA OOM、shape mismatch 这类失败恢复场景仍然使用 demo tool，因为这些场景不适合要求面试官准备 GPU 环境。Mock 的是部分失败场景背后的训练行为，不是 runtime 机制本身。
 
 进一步可以说：
 
-> 这样设计的好处是 demo 不依赖 GPU 和外部服务，面试官可以快速运行。后续接入真实 PINN 训练脚本时，只需要把 ToolRegistry 里的 demo tool 替换成真实 experiment runner，runtime 的调度、审批、记忆和恢复逻辑不用重写。
+> 这样设计的好处是 demo 不依赖 GPU 和外部服务，面试官可以快速运行。后续接入 PyTorch PINN 训练脚本时，只需要扩展 ToolRegistry 里的 experiment runner，runtime 的调度、审批、记忆和恢复逻辑不用重写。
 
 ## 架构讲法
 
@@ -117,4 +120,3 @@ Scientific Research Agent Runtime | 面向科研实验自动化的多 Agent Runt
 - 实现 ToolRegistry、路径沙箱与 human approval，对删除/覆盖报告等高风险工具进行审批控制和事件审计。
 - 接入 PINN/数值实验 demo，自动运行实验、解析 loss 日志、诊断 CUDA OOM/shape mismatch/loss plateau 并生成实验报告。
 ```
-
