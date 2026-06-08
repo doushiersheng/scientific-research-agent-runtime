@@ -1,0 +1,20 @@
+{
+  "name": "cuda_oom",
+  "match": "cuda out of memory",
+  "actions": [
+    {
+      "tool_name": "reduce_batch_size",
+      "title": "Reduce batch size",
+      "description": "Reduce batch size after CUDA OOM.",
+      "tool_args": {
+        "current_batch_size": 32
+      }
+    },
+    {
+      "tool_name": "retry_training",
+      "title": "Retry training",
+      "description": "Retry training after reducing batch size.",
+      "tool_args": {}
+    }
+  ]
+}

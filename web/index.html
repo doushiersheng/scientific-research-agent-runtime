@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PINN Research Agent Runtime</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">Interactive AI portfolio demo</p>
+        <h1>PINN Research Agent Runtime</h1>
+        <p class="summary">
+          A local Agent Runtime that plans tasks, schedules a DAG, calls tools,
+          records state, gates risky actions, and recovers from experiment failures.
+        </p>
+      </div>
+      <div class="header-actions">
+        <a class="link-button" href="https://github.com/" target="_blank" rel="noreferrer">GitHub</a>
+        <button id="refreshButton" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="control-panel" aria-labelledby="run-title">
+        <div class="section-heading">
+          <p class="eyebrow">Runtime playground</p>
+          <h2 id="run-title">Run a goal</h2>
+        </div>
+        <div class="goal-grid" id="goalGrid">
+          <button data-goal="readme" type="button">README workflow</button>
+          <button data-goal="loss" type="button">Loss analysis</button>
+          <button data-goal="cuda_oom" type="button">CUDA OOM recovery</button>
+          <button data-goal="shape_mismatch" type="button">Shape mismatch</button>
+          <button data-goal="delete_report" type="button">Approval gate</button>
+        </div>
+        <label class="custom-goal">
+          <span>Custom goal</span>
+          <div class="custom-row">
+            <input id="customGoal" type="text" value="readme" />
+            <button id="runCustomButton" type="button">Run</button>
+          </div>
+        </label>
+        <p id="statusLine" class="status-line">Ready.</p>
+      </section>
+
+      <section class="metrics" aria-label="Runtime metrics">
+        <div class="metric">
+          <span id="metricDone">0</span>
+          <p>Done</p>
+        </div>
+        <div class="metric">
+          <span id="metricFailed">0</span>
+          <p>Failed</p>
+        </div>
+        <div class="metric">
+          <span id="metricBlocked">0</span>
+          <p>Blocked</p>
+        </div>
+        <div class="metric">
+          <span id="metricGenerated">0</span>
+          <p>Generated goals</p>
+        </div>
+      </section>
+
+      <section class="wide-panel" aria-labelledby="graph-title">
+        <div class="section-heading">
+          <p class="eyebrow">Task DAG</p>
+          <h2 id="graph-title">Execution graph</h2>
+        </div>
+        <div id="taskGraph" class="task-graph"></div>
+      </section>
+
+      <section class="split">
+        <div class="panel" aria-labelledby="timeline-title">
+          <div class="section-heading">
+            <p class="eyebrow">Audit trail</p>
+            <h2 id="timeline-title">Event timeline</h2>
+          </div>
+          <div id="timeline" class="timeline"></div>
+        </div>
+
+        <div class="panel" aria-labelledby="approval-title">
+          <div class="section-heading">
+            <p class="eyebrow">Human in the loop</p>
+            <h2 id="approval-title">Approvals</h2>
+          </div>
+          <div id="approvalList" class="approval-list"></div>
+        </div>
+      </section>
+
+      <section class="split">
+        <div class="panel" aria-labelledby="memory-title">
+          <div class="section-heading">
+            <p class="eyebrow">Session memory</p>
+            <h2 id="memory-title">Runtime memory</h2>
+          </div>
+          <pre id="memoryView" class="json-view"></pre>
+        </div>
+
+        <div class="panel" aria-labelledby="report-title">
+          <div class="section-heading">
+            <p class="eyebrow">Artifacts</p>
+            <h2 id="report-title">Reports</h2>
+          </div>
+          <div id="reportList" class="report-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "shape_mismatch",
+  "match": "shape mismatch",
+  "actions": [
+    {
+      "tool_name": "inspect_tensor_shape",
+      "title": "Inspect tensor shape",
+      "description": "Inspect tensor shapes after a shape mismatch failure.",
+      "tool_args": {
+        "tensor_name": "unknown"
+      }
+    }
+  ]
+}

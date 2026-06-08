@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pinn-research-agent-runtime"
+version = "0.1.0"
+description = "A local autonomous agent runtime for scientific experiment automation."
+authors = [
+  { name = "PINN Research Agent Runtime Contributors" }
+]
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools]
+packages = ["pinn_research_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

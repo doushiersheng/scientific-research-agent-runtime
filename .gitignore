@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+runtime_state.json
+runtime_web_state.json
+reports/
+.venv/
+.idea/
+.vscode/
+build/
+dist/
+*.egg-info/
