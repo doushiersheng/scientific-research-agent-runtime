@@ -1,7 +1,7 @@
 # Scientific Research Agent Runtime
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-4%20passed-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-5%20passed-brightgreen)](#tests)
 [![Runtime](https://img.shields.io/badge/runtime-local%20%2B%20deterministic-brightgreen)](#demo)
 
 A local, framework-free agent runtime for scientific experiment automation.
@@ -66,6 +66,7 @@ flowchart TD
 - Optional local web dashboard for portfolio demos
 - Lightweight Poisson PINN-style experiment runner, loss parser, and report
   generator
+- Loss failure diagnosis for NaN, divergence, and plateau patterns
 
 ## Demo
 
@@ -74,6 +75,9 @@ Run from the project root:
 ```bash
 python main.py --goal readme
 python main.py --goal poisson_pinn
+python main.py --goal diagnose_plateau
+python main.py --goal diagnose_divergence
+python main.py --goal diagnose_nan
 python main.py --goal cuda_oom
 python main.py --goal shape_mismatch
 python main.py --goal delete_report
@@ -84,6 +88,9 @@ What each demo shows:
 - `readme`: planning, DAG scheduling, file tools, report generation
 - `poisson_pinn`: real lightweight experiment run, JSONL loss parsing, report
   generation
+- `diagnose_plateau`: detects a stalled loss curve and suggests next actions
+- `diagnose_divergence`: detects increasing loss and suggests stabilization
+- `diagnose_nan`: detects numerical instability and suggests mitigation
 - `cuda_oom`: simulated failure, JSON skill recovery, generated GPU goal
 - `shape_mismatch`: simulated tensor failure and diagnostic task generation
 - `delete_report`: human approval gate for a dangerous tool
@@ -156,6 +163,7 @@ Implemented:
 - web dashboard
 - pytest coverage for scheduler, approval, and recovery behavior
 - Poisson PINN-style experiment runner with JSONL loss logs and markdown report
+- failure diagnosis reports for NaN, divergence, and plateau loss patterns
 
 Not yet implemented:
 

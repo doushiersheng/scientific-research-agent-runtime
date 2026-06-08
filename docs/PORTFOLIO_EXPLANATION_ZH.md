@@ -40,6 +40,8 @@ Scientific Research Agent Runtime 是一个本地、无框架依赖的科研实�
 - `run_poisson_pinn` 执行一个无需第三方依赖的 Poisson PINN-style 实验
 - `parse_loss_log` 解析真实 JSONL loss log 并输出收敛指标
 - `write_experiment_report` 根据实验指标生成 markdown 报告
+- `diagnose_loss_failure` 根据 loss 曲线状态识别 NaN、divergence、plateau 等失败模式
+- `write_failure_diagnosis_report` 输出 root-cause hypothesis 和下一步实验建议
 
 演示性质的部分：
 
@@ -58,6 +60,35 @@ Scientific Research Agent Runtime 是一个本地、无框架依赖的科研实�
 进一步可以说：
 
 > 这样设计的好处是 demo 不依赖 GPU 和外部服务，面试官可以快速运行。后续接入 PyTorch PINN 训练脚本时，只需要扩展 ToolRegistry 里的 experiment runner，runtime 的调度、审批、记忆和恢复逻辑不用重写。
+
+## 实验失败诊断层
+
+新版增加了三类 loss failure diagnosis demo：
+
+```bash
+python main.py --goal diagnose_plateau
+python main.py --goal diagnose_divergence
+python main.py --goal diagnose_nan
+```
+
+诊断链路是：
+
+```text
+generate_diagnostic_loss_log
+  -> parse_loss_log
+  -> diagnose_loss_failure
+  -> write_failure_diagnosis_report
+```
+
+它会对 JSONL loss log 做模式判断：
+
+- `nan_detected`：loss 出现 NaN，通常对应数值不稳定、学习率过高、残差缩放不合理。
+- `diverging`：loss 逐步变大或远离 best loss，通常对应优化配置不稳定。
+- `plateau`：最近窗口几乎不再下降，通常对应采样不足、loss 权重不平衡或需要第二阶段优化。
+
+面试说法：
+
+> 我把实验失败诊断拆成独立 workflow。Runtime 先生成或读取 loss log，再由 parser 计算 initial/final/best/recent delta 等指标，然后 diagnosis tool 根据模式输出 root-cause hypothesis 和下一步实验建议。这里重点不是模型多复杂，而是把科研实验中的失败反馈闭环做出来。
 
 ## 架构讲法
 

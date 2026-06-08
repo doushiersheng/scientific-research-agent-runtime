@@ -9,6 +9,8 @@ from pinn_research_agent.state import State
 from pinn_research_agent.tools import (
     ToolRegistry,
     delete_report,
+    diagnose_loss_failure,
+    generate_diagnostic_loss_log,
     list_files,
     parse_loss_log,
     reduce_batch_size,
@@ -16,6 +18,7 @@ from pinn_research_agent.tools import (
     run_poisson_pinn,
     simulate_cuda_oom,
     write_experiment_report,
+    write_failure_diagnosis_report,
     write_report,
 )
 
@@ -27,6 +30,9 @@ def build_registry(workspace: Path) -> ToolRegistry:
     registry.register("run_poisson_pinn", run_poisson_pinn)
     registry.register("parse_loss_log", parse_loss_log)
     registry.register("write_experiment_report", write_experiment_report)
+    registry.register("generate_diagnostic_loss_log", generate_diagnostic_loss_log)
+    registry.register("diagnose_loss_failure", diagnose_loss_failure)
+    registry.register("write_failure_diagnosis_report", write_failure_diagnosis_report)
     registry.register("delete_report", delete_report, requires_approval=True)
     registry.register("simulate_cuda_oom", simulate_cuda_oom)
     registry.register("reduce_batch_size", reduce_batch_size)
@@ -153,3 +159,62 @@ def test_poisson_pinn_workflow_generates_metrics_and_report(tmp_path: Path) -> N
     report = tmp_path / "reports" / "poisson_pinn_report.md"
     assert report.exists()
     assert "Poisson PINN Experiment Report" in report.read_text(encoding="utf-8")
+
+
+def test_loss_diagnosis_workflow_detects_plateau(tmp_path: Path) -> None:
+    tasks = [
+        Task(
+            id="generate",
+            title="Generate plateau log",
+            description="Generate loss log.",
+            tool_name="generate_diagnostic_loss_log",
+            tool_args={
+                "scenario": "plateau",
+                "path": "experiment_runs/diagnostics/plateau_loss.jsonl",
+                "epochs": 40,
+            },
+        ),
+        Task(
+            id="parse",
+            title="Parse loss",
+            description="Parse loss log.",
+            blocked_by=["generate"],
+            tool_name="parse_loss_log",
+            tool_args={
+                "path": "experiment_runs/diagnostics/plateau_loss.jsonl",
+                "output_path": "experiment_runs/diagnostics/plateau_parsed_loss_metrics.json",
+            },
+        ),
+        Task(
+            id="diagnose",
+            title="Diagnose loss",
+            description="Create diagnosis.",
+            blocked_by=["parse"],
+            tool_name="diagnose_loss_failure",
+            tool_args={
+                "parsed_metrics_path": "experiment_runs/diagnostics/plateau_parsed_loss_metrics.json",
+                "output_path": "experiment_runs/diagnostics/plateau_loss_diagnosis.json",
+            },
+        ),
+        Task(
+            id="report",
+            title="Write report",
+            description="Write diagnosis report.",
+            blocked_by=["diagnose"],
+            tool_name="write_failure_diagnosis_report",
+            tool_args={
+                "diagnosis_path": "experiment_runs/diagnostics/plateau_loss_diagnosis.json",
+                "report_path": "reports/plateau_diagnosis_report.md",
+            },
+        ),
+    ]
+    runtime, state = build_runtime(tmp_path, tasks)
+
+    runtime.run_until_idle()
+
+    report = tmp_path / "reports" / "plateau_diagnosis_report.md"
+    assert all(task.status == TaskStatus.DONE for task in state.tasks)
+    assert report.exists()
+    content = report.read_text(encoding="utf-8")
+    assert "`plateau`" in content
+    assert "Recommended Next Actions" in content

@@ -82,6 +82,64 @@ class Planner:
                 )
             ]
 
+        if "diagnose" in goal and any(
+            scenario in goal for scenario in ("nan", "plateau", "divergence")
+        ):
+            scenario = self._diagnostic_scenario(goal)
+            return self._with_dependencies(
+                [
+                    Task(
+                        id="task-1",
+                        title=f"Generate {scenario} loss log",
+                        description="Create a deterministic experiment loss log for diagnosis.",
+                        tool_name="generate_diagnostic_loss_log",
+                        tool_args={
+                            "scenario": scenario,
+                            "path": f"experiment_runs/diagnostics/{scenario}_loss.jsonl",
+                            "epochs": 40,
+                        },
+                    ),
+                    Task(
+                        id="task-2",
+                        title="Parse diagnostic loss log",
+                        description="Detect NaN, divergence, plateau, or convergence patterns.",
+                        tool_name="parse_loss_log",
+                        tool_args={
+                            "path": f"experiment_runs/diagnostics/{scenario}_loss.jsonl",
+                            "output_path": (
+                                f"experiment_runs/diagnostics/{scenario}_parsed_loss_metrics.json"
+                            ),
+                        },
+                    ),
+                    Task(
+                        id="task-3",
+                        title="Diagnose loss failure",
+                        description="Convert parsed metrics into root-cause hypotheses.",
+                        tool_name="diagnose_loss_failure",
+                        tool_args={
+                            "parsed_metrics_path": (
+                                f"experiment_runs/diagnostics/{scenario}_parsed_loss_metrics.json"
+                            ),
+                            "output_path": (
+                                f"experiment_runs/diagnostics/{scenario}_loss_diagnosis.json"
+                            ),
+                        },
+                    ),
+                    Task(
+                        id="task-4",
+                        title="Write failure diagnosis report",
+                        description="Write a markdown report with suggested next actions.",
+                        tool_name="write_failure_diagnosis_report",
+                        tool_args={
+                            "diagnosis_path": (
+                                f"experiment_runs/diagnostics/{scenario}_loss_diagnosis.json"
+                            ),
+                            "report_path": f"reports/{scenario}_diagnosis_report.md",
+                        },
+                    ),
+                ]
+            )
+
         if "poisson" in goal or "pinn" in goal:
             return self._with_dependencies(
                 [
@@ -206,3 +264,10 @@ class Planner:
             if index > 0:
                 task.blocked_by = [tasks[index - 1].id]
         return tasks
+
+    def _diagnostic_scenario(self, goal: str) -> str:
+        if "nan" in goal:
+            return "nan"
+        if "divergence" in goal:
+            return "divergence"
+        return "plateau"

@@ -20,6 +20,17 @@ Runs a lightweight deterministic Poisson PINN-style experiment, writes JSONL
 loss logs under `experiment_runs/`, parses convergence metrics, and generates a
 markdown report under `reports/`.
 
+## Failure Diagnosis Demos
+
+```bash
+python main.py --goal diagnose_plateau
+python main.py --goal diagnose_divergence
+python main.py --goal diagnose_nan
+```
+
+Generates deterministic failure-pattern loss logs, parses the curves, classifies
+the failure mode, and writes diagnosis reports with recommended next actions.
+
 ## CUDA OOM Demo
 
 ```bash

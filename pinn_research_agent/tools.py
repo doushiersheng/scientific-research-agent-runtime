@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -166,7 +167,7 @@ def run_poisson_pinn(
     registry: ToolRegistry,
     output_dir: str = "experiment_runs/poisson_pinn",
     epochs: int = 80,
-    learning_rate: float = 0.02,
+    learning_rate: float = 0.01,
     collocation_points: int = 32,
 ) -> dict[str, Any]:
     """Run a lightweight deterministic Poisson PINN-style experiment."""
@@ -184,7 +185,11 @@ def run_poisson_pinn(
     }
 
 
-def parse_loss_log(registry: ToolRegistry, path: str) -> dict[str, Any]:
+def parse_loss_log(
+    registry: ToolRegistry,
+    path: str,
+    output_path: str | None = None,
+) -> dict[str, Any]:
     """Parse a JSONL loss log and return convergence diagnostics."""
     safe_log = registry.safe_path(path)
     if not safe_log.exists():
@@ -201,10 +206,23 @@ def parse_loss_log(registry: ToolRegistry, path: str) -> dict[str, Any]:
     losses = [float(row["loss"]) for row in rows]
     initial_loss = losses[0]
     final_loss = losses[-1]
-    best_loss = min(losses)
+    finite_losses = [loss for loss in losses if math.isfinite(loss)]
+    best_loss = min(finite_losses) if finite_losses else float("nan")
     best_epoch = losses.index(best_loss)
-    status = "decreasing" if final_loss < initial_loss else "not_decreasing"
-    if any(loss != loss for loss in losses):
+    status = _diagnose_loss_status(losses)
+    if not math.isfinite(final_loss):
+        loss_reduction = float("nan")
+    else:
+        loss_reduction = initial_loss - final_loss
+
+    recent_window = losses[-min(10, len(losses)) :]
+    finite_recent = [loss for loss in recent_window if math.isfinite(loss)]
+    if len(finite_recent) >= 2:
+        recent_delta = finite_recent[0] - finite_recent[-1]
+    else:
+        recent_delta = float("nan")
+
+    if any(not math.isfinite(loss) for loss in losses):
         status = "nan_detected"
 
     metrics = {
@@ -213,10 +231,16 @@ def parse_loss_log(registry: ToolRegistry, path: str) -> dict[str, Any]:
         "final_loss": final_loss,
         "best_epoch": best_epoch,
         "best_loss": best_loss,
-        "loss_reduction": initial_loss - final_loss,
+        "loss_reduction": loss_reduction,
+        "recent_delta": recent_delta,
         "status": status,
     }
-    metrics_path = safe_log.with_name("parsed_loss_metrics.json")
+    metrics_path = (
+        registry.safe_path(output_path)
+        if output_path
+        else safe_log.with_name("parsed_loss_metrics.json")
+    )
+    metrics_path.parent.mkdir(parents=True, exist_ok=True)
     metrics_path.write_text(
         json.dumps(metrics, indent=2, ensure_ascii=False),
         encoding="utf-8",
@@ -225,6 +249,84 @@ def parse_loss_log(registry: ToolRegistry, path: str) -> dict[str, Any]:
         "metrics_path": _relative_to_workspace(registry, metrics_path),
         "metrics": metrics,
     }
+
+
+def generate_diagnostic_loss_log(
+    registry: ToolRegistry,
+    scenario: str = "plateau",
+    path: str = "experiment_runs/diagnostics/loss.jsonl",
+    epochs: int = 40,
+) -> str:
+    """Generate deterministic loss logs for failure diagnosis demos."""
+    safe_log = registry.safe_path(path)
+    safe_log.parent.mkdir(parents=True, exist_ok=True)
+    losses = _diagnostic_losses(scenario=scenario, epochs=epochs)
+    with safe_log.open("w", encoding="utf-8") as log_file:
+        for epoch, loss in enumerate(losses):
+            log_file.write(json.dumps({"epoch": epoch, "loss": loss}) + "\n")
+    return _relative_to_workspace(registry, safe_log)
+
+
+def diagnose_loss_failure(
+    registry: ToolRegistry,
+    parsed_metrics_path: str = "experiment_runs/diagnostics/parsed_loss_metrics.json",
+    output_path: str = "experiment_runs/diagnostics/loss_diagnosis.json",
+) -> dict[str, Any]:
+    """Convert parsed loss metrics into root-cause hypotheses and next actions."""
+    safe_metrics = registry.safe_path(parsed_metrics_path)
+    safe_output = registry.safe_path(output_path)
+    metrics = json.loads(safe_metrics.read_text(encoding="utf-8"))
+    status = metrics.get("status")
+    diagnosis = _diagnosis_for_status(status)
+    payload = {
+        "status": status,
+        "root_cause": diagnosis["root_cause"],
+        "recommendations": diagnosis["recommendations"],
+        "metrics": metrics,
+    }
+    safe_output.parent.mkdir(parents=True, exist_ok=True)
+    safe_output.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return {
+        "diagnosis_path": _relative_to_workspace(registry, safe_output),
+        "diagnosis": payload,
+    }
+
+
+def write_failure_diagnosis_report(
+    registry: ToolRegistry,
+    diagnosis_path: str = "experiment_runs/diagnostics/loss_diagnosis.json",
+    report_path: str = "reports/loss_diagnosis_report.md",
+) -> str:
+    """Write a markdown report for an experiment failure diagnosis."""
+    safe_diagnosis = registry.safe_path(diagnosis_path)
+    safe_report = registry.safe_path(report_path)
+    diagnosis = json.loads(safe_diagnosis.read_text(encoding="utf-8"))
+    metrics = diagnosis["metrics"]
+    recommendations = "\n".join(
+        f"- {item}" for item in diagnosis["recommendations"]
+    )
+    safe_report.parent.mkdir(parents=True, exist_ok=True)
+    safe_report.write_text(
+        (
+            "# Experiment Failure Diagnosis Report\n\n"
+            "## Detected Status\n\n"
+            f"`{diagnosis['status']}`\n\n"
+            "## Root-Cause Hypothesis\n\n"
+            f"{diagnosis['root_cause']}\n\n"
+            "## Metrics\n\n"
+            f"- Initial loss: {metrics['initial_loss']}\n"
+            f"- Final loss: {metrics['final_loss']}\n"
+            f"- Best loss: {metrics['best_loss']}\n"
+            f"- Recent delta: {metrics['recent_delta']}\n\n"
+            "## Recommended Next Actions\n\n"
+            f"{recommendations}\n"
+        ),
+        encoding="utf-8",
+    )
+    return str(safe_report)
 
 
 def write_experiment_report(
@@ -313,3 +415,80 @@ def _relative_to_workspace(registry: ToolRegistry, path: Path) -> str:
         return str(path.resolve().relative_to(registry.workspace_root))
     except ValueError:
         return str(path)
+
+
+def _diagnose_loss_status(losses: list[float]) -> str:
+    if any(not math.isfinite(loss) for loss in losses):
+        return "nan_detected"
+    if len(losses) < 3:
+        return "insufficient_data"
+
+    initial_loss = losses[0]
+    final_loss = losses[-1]
+    best_loss = min(losses)
+    if final_loss <= initial_loss * 0.1:
+        return "converged"
+    if final_loss > initial_loss * 1.2 or final_loss > best_loss * 5:
+        return "diverging"
+
+    window = losses[-min(10, len(losses)) :]
+    recent_delta = window[0] - window[-1]
+    if abs(recent_delta) <= max(1e-8, abs(window[0]) * 0.01):
+        return "plateau"
+    if final_loss < initial_loss:
+        return "decreasing"
+    return "not_decreasing"
+
+
+def _diagnostic_losses(scenario: str, epochs: int) -> list[float]:
+    normalized = scenario.lower().strip()
+    if normalized == "nan":
+        return [
+            1.0 / (epoch + 1) if epoch < epochs // 2 else float("nan")
+            for epoch in range(epochs + 1)
+        ]
+    if normalized == "divergence":
+        return [1.0 * (1.12**epoch) for epoch in range(epochs + 1)]
+    if normalized == "plateau":
+        return [
+            1.0 / (epoch + 1) if epoch < epochs // 2 else 0.2
+            for epoch in range(epochs + 1)
+        ]
+    return [1.0 / (epoch + 1) for epoch in range(epochs + 1)]
+
+
+def _diagnosis_for_status(status: str) -> dict[str, Any]:
+    if status == "nan_detected":
+        return {
+            "root_cause": "Loss became NaN, which often indicates numerical instability.",
+            "recommendations": [
+                "Lower the learning rate.",
+                "Enable gradient clipping.",
+                "Check PDE residual scaling and boundary loss weights.",
+            ],
+        }
+    if status == "diverging":
+        return {
+            "root_cause": "Loss is increasing or moving away from its best value.",
+            "recommendations": [
+                "Reduce learning rate or switch optimizer schedule.",
+                "Normalize inputs and residual terms.",
+                "Inspect collocation sampling and loss weighting.",
+            ],
+        }
+    if status == "plateau":
+        return {
+            "root_cause": "Loss improvement has stalled over the recent window.",
+            "recommendations": [
+                "Increase collocation points around high-residual regions.",
+                "Adjust boundary/residual loss weights.",
+                "Try a second optimizer phase or longer training.",
+            ],
+        }
+    return {
+        "root_cause": "No severe failure pattern was detected from the loss log.",
+        "recommendations": [
+            "Continue training or compare against validation metrics.",
+            "Inspect residual plots before changing the configuration.",
+        ],
+    }

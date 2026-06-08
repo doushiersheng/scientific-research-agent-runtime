@@ -10,6 +10,8 @@ from pinn_research_agent.state import State
 from pinn_research_agent.tools import (
     ToolRegistry,
     delete_report,
+    diagnose_loss_failure,
+    generate_diagnostic_loss_log,
     inspect_tensor_shape,
     list_files,
     parse_loss_log,
@@ -22,6 +24,7 @@ from pinn_research_agent.tools import (
     simulate_cuda_oom,
     simulate_shape_mismatch,
     write_experiment_report,
+    write_failure_diagnosis_report,
     write_report,
 )
 
@@ -58,6 +61,9 @@ def build_tool_registry(workspace_root: Path) -> ToolRegistry:
     registry.register("run_poisson_pinn", run_poisson_pinn)
     registry.register("parse_loss_log", parse_loss_log)
     registry.register("write_experiment_report", write_experiment_report)
+    registry.register("generate_diagnostic_loss_log", generate_diagnostic_loss_log)
+    registry.register("diagnose_loss_failure", diagnose_loss_failure)
+    registry.register("write_failure_diagnosis_report", write_failure_diagnosis_report)
     registry.register("reduce_batch_size", reduce_batch_size)
     registry.register("retry_training", retry_training)
     registry.register("inspect_tensor_shape", inspect_tensor_shape)
