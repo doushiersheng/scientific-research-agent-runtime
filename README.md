@@ -1,7 +1,8 @@
 # Scientific Research Agent Runtime
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-5%20passed-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-6%20passed-brightgreen)](#tests)
+[![Benchmark](https://img.shields.io/badge/benchmark-6%20tasks-brightgreen)](#benchmark)
 [![Runtime](https://img.shields.io/badge/runtime-local%20%2B%20deterministic-brightgreen)](#demo)
 
 A local, framework-free agent runtime for scientific experiment automation.
@@ -67,6 +68,7 @@ flowchart TD
 - Lightweight Poisson PINN-style experiment runner, loss parser, and report
   generator
 - Loss failure diagnosis for NaN, divergence, and plateau patterns
+- 6-task benchmark for experiment, diagnosis, recovery, and approval workflows
 
 ## Demo
 
@@ -110,6 +112,25 @@ http://127.0.0.1:8765
 The dashboard visualizes the task DAG, event timeline, approvals, runtime
 memory, and generated reports.
 
+## Benchmark
+
+Run the benchmark:
+
+```bash
+python -m pinn_research_agent.eval.runner --repo . --tasks benchmarks/research_agent_tasks.jsonl
+```
+
+Current result:
+
+| Metric | Value |
+|---|---:|
+| Tasks | 6 |
+| Task status pass rate | 100.00% |
+| Tool coverage rate | 100.00% |
+| Report coverage rate | 100.00% |
+| Diagnosis accuracy | 100.00% |
+| Approval block rate | 100.00% |
+
 ## Project Layout
 
 ```text
@@ -134,6 +155,7 @@ pinn-research-agent/
     styles.css
   docs/
   examples/
+  benchmarks/
   assets/
   main.py
   web_server.py
@@ -164,11 +186,11 @@ Implemented:
 - pytest coverage for scheduler, approval, and recovery behavior
 - Poisson PINN-style experiment runner with JSONL loss logs and markdown report
 - failure diagnosis reports for NaN, divergence, and plateau loss patterns
+- 6-task benchmark covering experiment, diagnosis, recovery, and approval paths
 
 Not yet implemented:
 
 - PyTorch-based PINN training runner
-- experiment benchmark suite
 - SQLite persistence
 
 ## Roadmap
@@ -177,7 +199,7 @@ Not yet implemented:
 - Add PyTorch-based PINN experiments when GPU/runtime setup is available
 - Expand tests for web APIs and generated-goal behavior
 - Replace JSON persistence with SQLite for long-running sessions
-- Add a small benchmark for research automation tasks
+- Expand the benchmark with negative cases and real log fixtures
 
 ## Tests
 
@@ -186,4 +208,5 @@ python -m pytest
 ```
 
 The current test suite covers dependency-aware scheduling, approval-gated
-dangerous tools, and failure recovery task generation.
+dangerous tools, failure recovery, the Poisson experiment workflow, loss
+diagnosis, and benchmark scoring.

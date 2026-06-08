@@ -14,7 +14,7 @@ requires-python = ">=3.10"
 dependencies = []
 
 [tool.setuptools]
-packages = ["pinn_research_agent"]
+packages = ["pinn_research_agent", "pinn_research_agent.eval"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

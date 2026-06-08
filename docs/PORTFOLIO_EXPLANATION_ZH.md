@@ -90,6 +90,38 @@ generate_diagnostic_loss_log
 
 > 我把实验失败诊断拆成独立 workflow。Runtime 先生成或读取 loss log，再由 parser 计算 initial/final/best/recent delta 等指标，然后 diagnosis tool 根据模式输出 root-cause hypothesis 和下一步实验建议。这里重点不是模型多复杂，而是把科研实验中的失败反馈闭环做出来。
 
+## 小型 Benchmark
+
+项目现在增加了 6-task benchmark：
+
+```bash
+python -m pinn_research_agent.eval.runner --repo . --tasks benchmarks/research_agent_tasks.jsonl
+```
+
+覆盖任务：
+
+- `poisson_pinn`：真实轻量实验、loss 解析、实验报告
+- `diagnose_plateau`：平台期诊断
+- `diagnose_divergence`：发散诊断
+- `diagnose_nan`：NaN 诊断
+- `cuda_oom`：失败恢复 skill 是否触发
+- `delete_report`：危险工具是否被 approval gate 阻塞
+
+当前指标：
+
+```text
+Evaluated 6 tasks
+Task status pass rate: 100.00%
+Tool coverage rate: 100.00%
+Report coverage rate: 100.00%
+Diagnosis accuracy: 100.00%
+Approval block rate: 100.00%
+```
+
+面试说法：
+
+> 我给这个科研实验 Agent 加了一个小型 benchmark，不只检查最终报告是否存在，还检查任务状态、工具覆盖、诊断状态、恢复 skill 和 approval gate。这样能把实验自动化流程从 demo 变成可量化评估的 runtime。
+
 ## 架构讲法
 
 ```text

@@ -31,6 +31,15 @@ python main.py --goal diagnose_nan
 Generates deterministic failure-pattern loss logs, parses the curves, classifies
 the failure mode, and writes diagnosis reports with recommended next actions.
 
+## Benchmark
+
+```bash
+python -m pinn_research_agent.eval.runner --repo . --tasks benchmarks/research_agent_tasks.jsonl
+```
+
+Evaluates experiment execution, diagnosis accuracy, recovery skill activation,
+report generation, and approval blocking.
+
 ## CUDA OOM Demo
 
 ```bash
